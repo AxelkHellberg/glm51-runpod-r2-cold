@@ -7,8 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from huggingface_hub import snapshot_download
-
 from .config import AppConfig
 from .r2_storage import R2Storage
 
@@ -57,6 +55,9 @@ def _download_from_huggingface(config: AppConfig) -> None:
     model_root = config.model_root
     model_root.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+    # Hugging Face caches transfer settings on its first import.
+    from huggingface_hub import snapshot_download
+
     snapshot_download(
         repo_id=config.model_id,
         local_dir=str(model_root),
