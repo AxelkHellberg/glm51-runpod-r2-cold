@@ -211,11 +211,15 @@ def load_app_config() -> AppConfig:
     runpod_data_center_ids = _csv_list(os.getenv("RUNPOD_DATA_CENTER_IDS"))
     data_center_priority = "custom" if runpod_data_center_ids else runpod_cfg["data_center_priority"]
 
+    gpu_count = int(os.getenv("RUNPOD_GPU_COUNT", runpod_cfg["gpu_count"]))
+    if gpu_count <= 0:
+        raise ValueError("RUNPOD_GPU_COUNT must be a positive integer.")
+
     runpod = RunpodSettings(
         api_key=os.getenv("RUNPOD_API_KEY"),
         cloud_type=(os.getenv("RUNPOD_CLOUD_TYPE") or runpod_cfg["cloud_type"]).upper(),
         gpu_type_ids=_csv_list(os.getenv("RUNPOD_GPU_TYPE_IDS")) or list(runpod_cfg["gpu_type_ids"]),
-        gpu_count=int(os.getenv("RUNPOD_GPU_COUNT", runpod_cfg["gpu_count"])),
+        gpu_count=gpu_count,
         data_center_ids=runpod_data_center_ids,
         pod_name_prefix=os.getenv("RUNPOD_POD_NAME", project_cfg["pod_name_prefix"]),
         image_name=os.getenv("RUNPOD_IMAGE_NAME"),
