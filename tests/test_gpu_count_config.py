@@ -26,6 +26,8 @@ def test_default_gpu_count_remains_eight(monkeypatch: pytest.MonkeyPatch) -> Non
 
 @pytest.mark.parametrize("value", ["1", "4", "8"])
 def test_preserves_positive_gpu_count_overrides(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
-    config = load_isolated_config(monkeypatch, {"RUNPOD_GPU_COUNT": value})
+    config = load_isolated_config(
+        monkeypatch, {"RUNPOD_GPU_COUNT": value, "VLLM_TENSOR_PARALLEL_SIZE": value}
+    )
     assert config.runpod.gpu_count == int(value)
     assert config.pod_payload()["gpuCount"] == int(value)

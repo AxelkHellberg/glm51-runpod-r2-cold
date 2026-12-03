@@ -36,6 +36,23 @@ That design keeps idle cost effectively at zero, but it makes the first successf
 
 Anything other than `8x NVIDIA H200` should be treated as experimental.
 
+`RUNPOD_GPU_COUNT` and `VLLM_TENSOR_PARALLEL_SIZE` must be positive integers,
+and the tensor parallel size cannot exceed the allocated GPU count. The tensor
+parallel size defaults to the YAML setting of `8`; it does not automatically
+change when the GPU count changes. For an experimental four-GPU configuration,
+set both values explicitly:
+
+```dotenv
+RUNPOD_GPU_COUNT=4
+VLLM_TENSOR_PARALLEL_SIZE=4
+```
+
+This keeps the request and serving process aligned; it does not establish that
+the smaller shape has enough memory for this model. A four-GPU request with the
+default eight-worker setting fails during configuration loading. Both resolved
+values, including operator YAML settings, are passed into the Pod environment
+so the container uses the same serving shape.
+
 ## Cold-start flow
 
 1. `make doctor` validates Runpod access, R2 access, image config, and cache state.
