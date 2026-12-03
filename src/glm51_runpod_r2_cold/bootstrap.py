@@ -61,7 +61,6 @@ def _download_from_huggingface(config: AppConfig) -> None:
         repo_id=config.model_id,
         local_dir=str(model_root),
         token=config.hf_token,
-        resume_download=True,
     )
     _remove_hf_metadata(model_root)
 
