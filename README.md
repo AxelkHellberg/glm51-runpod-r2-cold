@@ -138,6 +138,7 @@ make live-down
 - Project pod selection accepts the exact configured name or names beginning with that name followed by `-`, including generated timestamp names. Blank prefixes cannot select pods.
 - R2 cleanup uses the configured project directory followed by `/`, so similarly named neighboring directories are excluded. Blank or root prefixes are rejected.
 - Local runtime state lives under `.state/` and is not committed.
+- `make live-down` clears tracked Pod and endpoint state after successful deletion or a Pod-not-found response. Other deletion errors retain that state for investigation or retry.
 - The R2 manifest is written after uploads complete, so partial mirrors are not exposed as valid caches.
 
 ## Portfolio note
