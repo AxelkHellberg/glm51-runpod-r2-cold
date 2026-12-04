@@ -158,6 +158,7 @@ class AppConfig:
             "MODEL_ID": self.model_id,
             "RUNPOD_GPU_COUNT": str(self.runpod.gpu_count),
             "VLLM_TENSOR_PARALLEL_SIZE": str(self.vllm.tensor_parallel_size),
+            "VLLM_PORT": str(self.vllm.port),
             "R2_ACCOUNT_ID": self.r2.account_id or "",
             "R2_BUCKET": self.r2.bucket or "",
             "R2_ACCESS_KEY_ID": self.r2.access_key_id or "",
@@ -223,6 +224,13 @@ def load_app_config() -> AppConfig:
     if tensor_parallel_size > gpu_count:
         raise ValueError("VLLM_TENSOR_PARALLEL_SIZE cannot exceed RUNPOD_GPU_COUNT.")
 
+    try:
+        serving_port = int(str(os.getenv("VLLM_PORT", vllm_cfg["port"])))
+    except ValueError:
+        raise ValueError("VLLM_PORT must be an integer between 1 and 65535.") from None
+    if not 1 <= serving_port <= 65535:
+        raise ValueError("VLLM_PORT must be an integer between 1 and 65535.")
+
     runpod = RunpodSettings(
         api_key=os.getenv("RUNPOD_API_KEY"),
         cloud_type=(os.getenv("RUNPOD_CLOUD_TYPE") or runpod_cfg["cloud_type"]).upper(),
@@ -258,7 +266,7 @@ def load_app_config() -> AppConfig:
 
     vllm = VLLMSettings(
         host=vllm_cfg["host"],
-        port=int(vllm_cfg["port"]),
+        port=serving_port,
         served_model_name=vllm_cfg["served_model_name"],
         tensor_parallel_size=tensor_parallel_size,
         tool_call_parser=vllm_cfg["tool_call_parser"],

@@ -53,13 +53,20 @@ default eight-worker setting fails during configuration loading. Both resolved
 values, including operator YAML settings, are passed into the Pod environment
 so the container uses the same serving shape.
 
+`VLLM_PORT` overrides the YAML `vllm.port` setting and must be an integer from
+`1` through `65535`. The resolved port is also passed into the Pod environment,
+so an operator YAML override is preserved when the container loads its baked-in
+defaults. For a custom port such as `9000`, also replace `8000/http` with
+`9000/http` in the YAML `runpod.ports` list. Exposed ports are configured
+explicitly and are not rewritten by `VLLM_PORT`.
+
 ## Cold-start flow
 
 1. `make doctor` validates Runpod access, R2 access, image config, and cache state.
 2. `make plan` prints the exact pod payload without provisioning anything.
 3. `make live-up` creates a disposable Runpod pod only after an explicit gate.
 4. The entrypoint restores the model from R2 if a manifest exists. Otherwise it downloads directly from Hugging Face into the final model path and optionally mirrors the artifacts back to R2.
-5. `vLLM` serves on port `8000` using the OpenAI-compatible API.
+5. `vLLM` serves on the configured port (`8000` by default) using the OpenAI-compatible API.
 6. `make live-down` destroys the pod completely.
 
 ## Validation status
