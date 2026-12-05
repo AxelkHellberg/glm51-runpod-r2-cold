@@ -159,6 +159,7 @@ class AppConfig:
             "RUNPOD_GPU_COUNT": str(self.runpod.gpu_count),
             "VLLM_TENSOR_PARALLEL_SIZE": str(self.vllm.tensor_parallel_size),
             "VLLM_PORT": str(self.vllm.port),
+            "VLLM_SERVED_MODEL_NAME": self.vllm.served_model_name,
             "R2_ACCOUNT_ID": self.r2.account_id or "",
             "R2_BUCKET": self.r2.bucket or "",
             "R2_ACCESS_KEY_ID": self.r2.access_key_id or "",
@@ -267,7 +268,7 @@ def load_app_config() -> AppConfig:
     vllm = VLLMSettings(
         host=vllm_cfg["host"],
         port=serving_port,
-        served_model_name=vllm_cfg["served_model_name"],
+        served_model_name=os.getenv("VLLM_SERVED_MODEL_NAME", vllm_cfg["served_model_name"]),
         tensor_parallel_size=tensor_parallel_size,
         tool_call_parser=vllm_cfg["tool_call_parser"],
         reasoning_parser=vllm_cfg["reasoning_parser"],
