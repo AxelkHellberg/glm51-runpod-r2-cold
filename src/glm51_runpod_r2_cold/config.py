@@ -156,6 +156,10 @@ class AppConfig:
         env = {
             "AUTO_MIRROR_TO_R2": "1" if self.bootstrap.auto_mirror_to_r2 else "0",
             "MODEL_ID": self.model_id,
+            "RUNPOD_GPU_COUNT": str(self.runpod.gpu_count),
+            "VLLM_TENSOR_PARALLEL_SIZE": str(self.vllm.tensor_parallel_size),
+            "VLLM_PORT": str(self.vllm.port),
+            "VLLM_SERVED_MODEL_NAME": self.vllm.served_model_name,
             "R2_ACCOUNT_ID": self.r2.account_id or "",
             "R2_BUCKET": self.r2.bucket or "",
             "R2_ACCESS_KEY_ID": self.r2.access_key_id or "",
@@ -211,11 +215,28 @@ def load_app_config() -> AppConfig:
     runpod_data_center_ids = _csv_list(os.getenv("RUNPOD_DATA_CENTER_IDS"))
     data_center_priority = "custom" if runpod_data_center_ids else runpod_cfg["data_center_priority"]
 
+    gpu_count = int(os.getenv("RUNPOD_GPU_COUNT", runpod_cfg["gpu_count"]))
+    if gpu_count <= 0:
+        raise ValueError("RUNPOD_GPU_COUNT must be a positive integer.")
+
+    tensor_parallel_size = int(os.getenv("VLLM_TENSOR_PARALLEL_SIZE", vllm_cfg["tensor_parallel_size"]))
+    if tensor_parallel_size <= 0:
+        raise ValueError("VLLM_TENSOR_PARALLEL_SIZE must be a positive integer.")
+    if tensor_parallel_size > gpu_count:
+        raise ValueError("VLLM_TENSOR_PARALLEL_SIZE cannot exceed RUNPOD_GPU_COUNT.")
+
+    try:
+        serving_port = int(str(os.getenv("VLLM_PORT", vllm_cfg["port"])))
+    except ValueError:
+        raise ValueError("VLLM_PORT must be an integer between 1 and 65535.") from None
+    if not 1 <= serving_port <= 65535:
+        raise ValueError("VLLM_PORT must be an integer between 1 and 65535.")
+
     runpod = RunpodSettings(
         api_key=os.getenv("RUNPOD_API_KEY"),
         cloud_type=(os.getenv("RUNPOD_CLOUD_TYPE") or runpod_cfg["cloud_type"]).upper(),
         gpu_type_ids=_csv_list(os.getenv("RUNPOD_GPU_TYPE_IDS")) or list(runpod_cfg["gpu_type_ids"]),
-        gpu_count=int(os.getenv("RUNPOD_GPU_COUNT", runpod_cfg["gpu_count"])),
+        gpu_count=gpu_count,
         data_center_ids=runpod_data_center_ids,
         pod_name_prefix=os.getenv("RUNPOD_POD_NAME", project_cfg["pod_name_prefix"]),
         image_name=os.getenv("RUNPOD_IMAGE_NAME"),
@@ -246,9 +267,9 @@ def load_app_config() -> AppConfig:
 
     vllm = VLLMSettings(
         host=vllm_cfg["host"],
-        port=int(vllm_cfg["port"]),
-        served_model_name=vllm_cfg["served_model_name"],
-        tensor_parallel_size=int(vllm_cfg["tensor_parallel_size"]),
+        port=serving_port,
+        served_model_name=os.getenv("VLLM_SERVED_MODEL_NAME", vllm_cfg["served_model_name"]),
+        tensor_parallel_size=tensor_parallel_size,
         tool_call_parser=vllm_cfg["tool_call_parser"],
         reasoning_parser=vllm_cfg["reasoning_parser"],
         enable_auto_tool_choice=bool(vllm_cfg["enable_auto_tool_choice"]),
