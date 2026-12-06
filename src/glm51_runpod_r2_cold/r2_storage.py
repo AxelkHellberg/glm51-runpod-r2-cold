@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -38,7 +39,8 @@ class R2Storage:
         if not self.object_exists(key):
             return None
         response = self.client.get_object(Bucket=self.bucket, Key=key)
-        body = response["Body"].read().decode("utf-8")
+        with closing(response["Body"]) as stream:
+            body = stream.read().decode("utf-8")
         return json.loads(body)
 
     def download_manifest_tree(self, manifest: dict[str, Any], artifact_prefix: str, target_root: Path) -> None:
