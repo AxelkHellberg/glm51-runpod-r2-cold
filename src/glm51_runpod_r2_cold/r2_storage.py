@@ -60,20 +60,39 @@ class R2Storage:
         exclude_paths: Iterable[Path],
     ) -> dict[str, Any]:
         exclude_set = {path.resolve() for path in exclude_paths}
+
+        def signature(path: Path) -> tuple[int, int, int, int, int]:
+            try:
+                info = path.stat()
+            except OSError as exc:
+                raise RuntimeError(f"Model source file changed during upload: {path}") from exc
+            return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+        def snapshot() -> dict[Path, tuple[int, int, int, int, int]]:
+            sources = {}
+            for path in sorted(source_root.rglob("*")):
+                if not path.is_file():
+                    continue
+                resolved = path.resolve()
+                if any(resolved == excluded or excluded in resolved.parents for excluded in exclude_set):
+                    continue
+                sources[path] = signature(path)
+            return sources
+
+        sources = snapshot()
         files: list[dict[str, Any]] = []
-        for path in sorted(source_root.rglob("*")):
-            if not path.is_file():
-                continue
-            resolved = path.resolve()
-            if any(resolved == exclude_path or exclude_path in resolved.parents for exclude_path in exclude_set):
-                continue
+        for path, original in sources.items():
             relative_path = path.relative_to(source_root).as_posix()
             object_key = f"{artifact_prefix}/{relative_path}"
+            if signature(path) != original:
+                raise RuntimeError(f"Model source file changed during upload: {path}")
             self.client.upload_file(str(path), self.bucket, object_key)
+            if signature(path) != original:
+                raise RuntimeError(f"Model source file changed during upload: {path}")
             files.append(
                 {
                     "relative_path": relative_path,
-                    "size_bytes": path.stat().st_size,
+                    "size_bytes": original[2],
                     "object_key": object_key,
                 }
             )
@@ -89,6 +108,8 @@ class R2Storage:
             "total_size_bytes": sum(item["size_bytes"] for item in files),
             "files": files,
         }
+        if snapshot() != sources:
+            raise RuntimeError("Model source tree changed during upload; manifest was not published.")
         self.client.put_object(
             Bucket=self.bucket,
             Key=manifest_key,
