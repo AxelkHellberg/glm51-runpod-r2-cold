@@ -36,13 +36,43 @@ That design keeps idle cost effectively at zero, but it makes the first successf
 
 Anything other than `8x NVIDIA H200` should be treated as experimental.
 
+`RUNPOD_GPU_COUNT` and `VLLM_TENSOR_PARALLEL_SIZE` must be positive integers,
+and the tensor parallel size cannot exceed the allocated GPU count. The tensor
+parallel size defaults to the YAML setting of `8`; it does not automatically
+change when the GPU count changes. For an experimental four-GPU configuration,
+set both values explicitly:
+
+```dotenv
+RUNPOD_GPU_COUNT=4
+VLLM_TENSOR_PARALLEL_SIZE=4
+```
+
+This keeps the request and serving process aligned; it does not establish that
+the smaller shape has enough memory for this model. A four-GPU request with the
+default eight-worker setting fails during configuration loading. Both resolved
+values, including operator YAML settings, are passed into the Pod environment
+so the container uses the same serving shape.
+
+`VLLM_PORT` overrides the YAML `vllm.port` setting and must be an integer from
+`1` through `65535`. The resolved port is also passed into the Pod environment,
+so an operator YAML override is preserved when the container loads its baked-in
+defaults. For a custom port such as `9000`, also replace `8000/http` with
+`9000/http` in the YAML `runpod.ports` list. Exposed ports are configured
+explicitly and are not rewritten by `VLLM_PORT`.
+The container healthcheck uses the runtime `VLLM_PORT`, with `8000` as its fallback.
+
+`VLLM_SERVED_MODEL_NAME` overrides the YAML `vllm.served_model_name` setting
+(`glm-5.1-fp8` by default). The resolved name is passed into the Pod environment
+so the container's `--served-model-name` matches the model requested by
+`make live-test`, including when the operator uses custom YAML settings.
+
 ## Cold-start flow
 
 1. `make doctor` validates Runpod access, R2 access, image config, and cache state.
 2. `make plan` prints the exact pod payload without provisioning anything.
 3. `make live-up` creates a disposable Runpod pod only after an explicit gate.
 4. The entrypoint restores the model from R2 if a manifest exists. Otherwise it downloads directly from Hugging Face into the final model path and optionally mirrors the artifacts back to R2.
-5. `vLLM` serves on port `8000` using the OpenAI-compatible API.
+5. `vLLM` serves on the configured port (`8000` by default) using the OpenAI-compatible API.
 6. `make live-down` destroys the pod completely.
 
 ## Validation status
