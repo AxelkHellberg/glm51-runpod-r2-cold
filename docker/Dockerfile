@@ -20,7 +20,7 @@ COPY docker/entrypoint.sh /app/docker/entrypoint.sh
 RUN chmod +x /app/docker/entrypoint.sh
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=20 \
-  CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+  CMD curl -fsS "http://127.0.0.1:${VLLM_PORT:-8000}/health" || exit 1
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 

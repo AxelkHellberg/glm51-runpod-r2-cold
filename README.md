@@ -59,6 +59,7 @@ so an operator YAML override is preserved when the container loads its baked-in
 defaults. For a custom port such as `9000`, also replace `8000/http` with
 `9000/http` in the YAML `runpod.ports` list. Exposed ports are configured
 explicitly and are not rewritten by `VLLM_PORT`.
+The container healthcheck uses the runtime `VLLM_PORT`, with `8000` as its fallback.
 
 `VLLM_SERVED_MODEL_NAME` overrides the YAML `vllm.served_model_name` setting
 (`glm-5.1-fp8` by default). The resolved name is passed into the Pod environment
