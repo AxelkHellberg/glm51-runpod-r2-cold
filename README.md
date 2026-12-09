@@ -132,6 +132,13 @@ make live-down
 - `make live-down`: destroy the tracked pod
 - `make nuke-project CONFIRM=glm51-runpod-r2-cold`: delete only project-owned pods, mirrored R2 objects, and local state
 
+Endpoint readiness requires both a successful health check and a nonempty
+`/v1/models` list with valid model IDs. The Pod wait command also waits for the
+configured served model name to appear exactly before saving endpoint state.
+Empty, malformed, or other-model responses are polled until readiness or timeout;
+an unsuccessful wait preserves the previous endpoint state. The Python readiness
+helper accepts an optional `expected_model_name` for the same model-specific check.
+
 ## Safety
 
 - No Runpod templates are created or used.

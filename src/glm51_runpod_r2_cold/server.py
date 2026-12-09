@@ -38,7 +38,13 @@ def exec_vllm(config: AppConfig) -> None:
     os.execvp(command[0], command)
 
 
-def wait_for_http_ready(base_url: str, timeout_seconds: float = 5400, interval_seconds: float = 15) -> dict[str, Any]:
+def wait_for_http_ready(
+    base_url: str,
+    timeout_seconds: float = 5400,
+    interval_seconds: float = 15,
+    *,
+    expected_model_name: str | None = None,
+) -> dict[str, Any]:
     """Poll within a monotonic budget, accounting for requests and sleeps.
 
     HTTPX limits individual transport phases, so an in-flight request can still
@@ -47,6 +53,10 @@ def wait_for_http_ready(base_url: str, timeout_seconds: float = 5400, interval_s
     for name, value in (("timeout_seconds", timeout_seconds), ("interval_seconds", interval_seconds)):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and greater than zero.")
+    if expected_model_name is not None and (
+        not isinstance(expected_model_name, str) or not expected_model_name.strip()
+    ):
+        raise ValueError("expected_model_name must be a nonblank string when supplied.")
 
     deadline = time.monotonic() + timeout_seconds
     last_error = None
@@ -61,6 +71,18 @@ def wait_for_http_ready(base_url: str, timeout_seconds: float = 5400, interval_s
                     models_response = client.get(f"{base_url}/v1/models", timeout=min(30.0, remaining))
                     models_response.raise_for_status()
                     models = models_response.json()
+                    entries = models.get("data") if isinstance(models, dict) else None
+                    if not isinstance(entries, list) or not entries or any(
+                        not isinstance(entry, dict)
+                        or not isinstance(entry.get("id"), str)
+                        or not entry["id"].strip()
+                        for entry in entries
+                    ):
+                        raise ValueError("The /v1/models response must list nonblank model IDs.")
+                    if expected_model_name is not None and not any(
+                        entry["id"] == expected_model_name for entry in entries
+                    ):
+                        raise ValueError("The configured model is not listed by /v1/models.")
                     if time.monotonic() < deadline:
                         return models
                     break

@@ -34,7 +34,11 @@ def main() -> None:
             snapshot = pod_state_snapshot(pod, proxy_port=config.vllm.port)
             write_active_pod_state(snapshot)
             if snapshot.get("desired_status") == "RUNNING":
-                models = wait_for_http_ready(base_url, timeout_seconds=max(args.timeout_seconds - elapsed, 60))
+                models = wait_for_http_ready(
+                    base_url,
+                    timeout_seconds=max(args.timeout_seconds - elapsed, 60),
+                    expected_model_name=config.vllm.served_model_name,
+                )
                 endpoint_state = {"base_url": base_url, "models": models, "pod_id": pod_id}
                 write_endpoint_state(endpoint_state)
                 print_json(endpoint_state)
