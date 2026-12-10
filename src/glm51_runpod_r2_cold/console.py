@@ -22,7 +22,7 @@ def manual_step_required(explanation: str, steps: Iterable[str], needed_after: I
     print("Needed after this step:")
     for item in needed_after:
         print(f"- {item}")
-    raise SystemExit(0)
+    raise SystemExit(1)
 
 
 def live_action_ready(summary: str, hardware: Iterable[str]) -> None:
@@ -31,7 +31,7 @@ def live_action_ready(summary: str, hardware: Iterable[str]) -> None:
     print("Expected hardware / resources:")
     for item in hardware:
         print(f"- {item}")
-    raise SystemExit(0)
+    raise SystemExit(1)
 
 
 def fail(message: str, exit_code: int = 1) -> None:
