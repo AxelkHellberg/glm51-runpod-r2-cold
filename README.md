@@ -119,6 +119,10 @@ make live-test PROMPT="Explain WireGuard vs OpenVPN in modern production terms"
 make live-down
 ```
 
+`make live-up` exits with a nonzero status when setup or the live-action acknowledgment
+is still required. It starts readiness polling only after a pod is created or
+reused successfully.
+
 ## Commands
 
 - `make sync`: install the local Python environment with `uv`
