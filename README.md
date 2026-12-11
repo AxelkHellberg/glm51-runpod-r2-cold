@@ -45,6 +45,13 @@ Anything other than `8x NVIDIA H200` should be treated as experimental.
 5. `vLLM` serves on port `8000` using the OpenAI-compatible API.
 6. `make live-down` destroys the pod completely.
 
+After a successful Hugging Face download, bootstrap records local completion
+before the optional R2 mirror. A mirror failure still stops that invocation and
+reports the error, but a subsequent bootstrap reuses the downloaded model instead
+of deleting and downloading it again. That retry does not automatically retry the
+mirror. A failed download or R2 restore remains incomplete and is rebuilt on retry.
+The local completion marker records a finished bootstrap, not ongoing file integrity.
+
 ## Validation status
 
 What has been validated in this repo:
