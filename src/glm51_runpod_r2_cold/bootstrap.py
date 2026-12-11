@@ -96,6 +96,8 @@ def ensure_model_ready(config: AppConfig) -> dict[str, Any]:
     else:
         _download_from_huggingface(config)
         if r2_client and config.bootstrap.auto_mirror_to_r2:
+            # The local download is complete even if the optional cache upload fails.
+            _write_completion_marker(config, source=source, manifest=None)
             manifest = r2_client.upload_model_tree(
                 source_root=model_root,
                 manifest_key=config.manifest_key,
