@@ -40,7 +40,7 @@ Anything other than `8x NVIDIA H200` should be treated as experimental.
 
 1. `make doctor` validates Runpod access, R2 access, image config, and cache state.
 2. `make plan` prints the exact pod payload without provisioning anything.
-3. `make live-up` creates a disposable Runpod pod only after an explicit gate.
+3. `make live-up` creates a disposable Runpod pod only after an explicit gate. Local setup and acknowledgment checks run without contacting R2; bootstrap checks the cache when the Pod starts. The explicit `make plan` command still probes R2 when credentials are configured.
 4. The entrypoint restores the model from R2 if a manifest exists. Otherwise it downloads directly from Hugging Face into the final model path and optionally mirrors the artifacts back to R2.
 5. `vLLM` serves on port `8000` using the OpenAI-compatible API.
 6. `make live-down` destroys the pod completely.
@@ -118,6 +118,10 @@ make live-up LIVE_ACTION_ACK=DONE
 make live-test PROMPT="Explain WireGuard vs OpenVPN in modern production terms"
 make live-down
 ```
+
+`make live-up` exits with a nonzero status when setup or the live-action acknowledgment
+is still required. It starts readiness polling only after a pod is created or
+reused successfully.
 
 ## Commands
 

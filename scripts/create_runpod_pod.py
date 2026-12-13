@@ -91,9 +91,9 @@ def main() -> None:
     args = parse_args()
     config = load_app_config()
     payload = config.pod_payload()
-    manifest_exists = _r2_manifest_exists(config)
 
     if args.plan:
+        manifest_exists = _r2_manifest_exists(config)
         print_json(
             {
                 "mode": config.mode_name,
@@ -114,11 +114,11 @@ def main() -> None:
 
     ack_value = args.live_action_ack.strip() or (read_live_action_ack() or "")
     if not config.live_action_ack_is_valid(ack_value):
-        cache_state = "R2 restore" if manifest_exists else "fresh Hugging Face download followed by optional R2 mirror"
         live_action_ready(
             summary=(
                 "This will create one on-demand Runpod Pod for glm51-runpod-r2-cold and pull the configured image. "
-                f"The bootstrap path is: {cache_state}. Re-run with `make live-up LIVE_ACTION_ACK=DONE` after review."
+                "Bootstrap restores an available R2 cache, or downloads from Hugging Face and optionally mirrors it. "
+                "Re-run with `make live-up LIVE_ACTION_ACK=DONE` after review."
             ),
             hardware=[
                 f"Cloud type: {config.runpod.cloud_type}",
