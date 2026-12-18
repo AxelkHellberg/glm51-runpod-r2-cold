@@ -15,7 +15,12 @@ def main() -> None:
     files = []
     total_size_bytes = 0
     for sibling in info.siblings:
-        size = getattr(sibling, "size", None) or 0
+        size = getattr(sibling, "size", None)
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            raise SystemExit(
+                f"Cannot estimate storage: missing or invalid file size for {sibling.rfilename}. "
+                "Retry when complete file metadata is available."
+            )
         total_size_bytes += size
         files.append({"path": sibling.rfilename, "size_bytes": size})
 
