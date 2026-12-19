@@ -114,7 +114,14 @@ class R2Storage:
         deleted = 0
         for index in range(0, len(keys), 1000):
             batch = keys[index : index + 1000]
-            self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": batch})
+            response = self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": batch})
+            errors = response.get("Errors", [])
+            if errors:
+                details = ", ".join(
+                    f"{error.get('Key', '<unknown>')} ({error.get('Code', 'UnknownError')})"
+                    for error in errors
+                )
+                raise RuntimeError(f"Failed to delete {len(errors)} R2 object(s): {details}")
             deleted += len(batch)
         return deleted
 
