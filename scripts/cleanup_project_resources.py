@@ -24,6 +24,16 @@ def main() -> None:
         raise SystemExit(f"Refusing to continue. Re-run with --confirm {PROJECT_CONFIRMATION_VALUE}")
 
     config = load_app_config()
+    r2_values = {
+        "R2_ACCOUNT_ID": config.r2.account_id,
+        "R2_BUCKET": config.r2.bucket,
+        "R2_ACCESS_KEY_ID": config.r2.access_key_id,
+        "R2_SECRET_ACCESS_KEY": config.r2.secret_access_key,
+    }
+    missing_r2 = [name for name, value in r2_values.items() if not value]
+    if any(r2_values.values()) and missing_r2:
+        raise SystemExit(f"Incomplete R2 configuration; missing required values: {', '.join(missing_r2)}")
+
     deleted_pods = 0
     deleted_objects = 0
     with RunpodAPI(config.runpod.api_key or "") as api:
@@ -35,7 +45,7 @@ def main() -> None:
             api.delete_pod(pod["id"])
             deleted_pods += 1
 
-    if all([config.r2.account_id, config.r2.bucket, config.r2.access_key_id, config.r2.secret_access_key]):
+    if not missing_r2:
         r2 = R2Storage(
             account_id=config.r2.account_id,
             bucket=config.r2.bucket,
