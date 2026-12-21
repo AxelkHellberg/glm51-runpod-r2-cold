@@ -138,6 +138,7 @@ make live-down
 - Cleanup targets only pod names that match the project prefix.
 - Local runtime state lives under `.state/` and is not committed.
 - The R2 manifest is written after uploads complete, so partial mirrors are not exposed as valid caches.
+- Bootstrap requires an existing R2 manifest's `model_id` to match the configured model exactly before replacing local artifacts or restoring files. Missing or malformed identity metadata stops bootstrap; an absent manifest retains the Hugging Face download path. This identity check does not establish the integrity of the model files.
 
 ## Portfolio note
 

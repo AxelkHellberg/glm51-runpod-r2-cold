@@ -79,10 +79,6 @@ def ensure_model_ready(config: AppConfig) -> dict[str, Any]:
     if config.completion_marker_path.exists():
         return {"source": "local", "manifest": None, "model_root": str(config.model_root)}
 
-    model_root = config.model_root
-    _clean_incomplete_model_root(model_root)
-    model_root.mkdir(parents=True, exist_ok=True)
-
     manifest: dict[str, Any] | None = None
     source = "huggingface"
     r2_client: R2Storage | None = None
@@ -90,7 +86,18 @@ def ensure_model_ready(config: AppConfig) -> dict[str, Any]:
         r2_client = _build_r2_client(config)
         manifest = r2_client.read_json(config.manifest_key)
 
-    if manifest:
+    if manifest is not None and (
+        not isinstance(manifest, dict) or manifest.get("model_id") != config.model_id
+    ):
+        raise RuntimeError(
+            f"R2 manifest model_id must match configured model {config.model_id!r}."
+        )
+
+    model_root = config.model_root
+    _clean_incomplete_model_root(model_root)
+    model_root.mkdir(parents=True, exist_ok=True)
+
+    if manifest is not None:
         source = "r2"
         r2_client.download_manifest_tree(manifest, config.artifact_prefix, model_root)
     else:
