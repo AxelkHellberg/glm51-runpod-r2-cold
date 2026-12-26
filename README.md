@@ -137,6 +137,7 @@ make live-down
 - No Runpod network volumes are created or used.
 - Cleanup targets only pod names that match the project prefix.
 - Local runtime state lives under `.state/` and is not committed.
+- Project cleanup exits with an error if local `.state/` removal fails, without printing the final deletion summary. Resources and local files removed before that failure are not restored.
 - The R2 manifest is written after uploads complete, so partial mirrors are not exposed as valid caches.
 
 ## Portfolio note
