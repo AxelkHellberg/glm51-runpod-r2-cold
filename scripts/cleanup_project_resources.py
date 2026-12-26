@@ -48,7 +48,7 @@ def main() -> None:
     clear_endpoint_state()
     clear_live_action_ack()
     if config.state_dir.exists():
-        shutil.rmtree(config.state_dir, ignore_errors=True)
+        shutil.rmtree(config.state_dir)
     print(f"Deleted {deleted_pods} Pod(s) and {deleted_objects} R2 object(s) under {config.r2_prefix_base}.")
 
 
