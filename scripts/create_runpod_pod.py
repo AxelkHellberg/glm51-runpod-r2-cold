@@ -87,6 +87,22 @@ def _create_pod_with_capacity_fallback(api: RunpodAPI, payload: dict, preferred_
     raise last_exc
 
 
+def _require_matching_pod_model(pod: dict, expected_model_id: str) -> None:
+    env = pod.get("env")
+    model_id = env.get("MODEL_ID") if isinstance(env, dict) else None
+    if not isinstance(model_id, str) or not model_id.strip():
+        reason = "its MODEL_ID metadata is missing or invalid"
+    elif model_id.strip() != expected_model_id:
+        reason = "its MODEL_ID does not match the configured model"
+    else:
+        return
+    raise SystemExit(
+        f"Refusing to reuse Pod {pod['id']}: {reason} (expected {expected_model_id!r}). "
+        "Review the existing Pod and MODEL_ID configuration before retrying. "
+        "The Pod and local state were left unchanged."
+    )
+
+
 def main() -> None:
     args = parse_args()
     config = load_app_config()
@@ -134,11 +150,11 @@ def main() -> None:
                 f"Exposed ports: {', '.join(config.runpod.ports)}",
             ],
         )
-    write_live_action_ack(ack_value)
-
     with RunpodAPI(config.runpod.api_key or "") as api:
         existing_pod = choose_reusable_pod(find_project_pods(api.list_pods(), config.runpod.pod_name_prefix))
         if existing_pod:
+            _require_matching_pod_model(existing_pod, config.model_id)
+            write_live_action_ack(ack_value)
             if existing_pod.get("desiredStatus") == "EXITED":
                 existing_pod = api.start_pod(existing_pod["id"])
             snapshot = pod_state_snapshot(existing_pod, proxy_port=config.vllm.port)
@@ -147,6 +163,7 @@ def main() -> None:
             print_json({"reused": True, "pod": snapshot})
             return
 
+        write_live_action_ack(ack_value)
         payload["name"] = generate_pod_name(config.runpod.pod_name_prefix)
         pod, used_cloud_type = _create_pod_with_capacity_fallback(api, payload, config.runpod.cloud_type)
         snapshot = pod_state_snapshot(pod, proxy_port=config.vllm.port)
