@@ -131,6 +131,15 @@ make live-down
 - `make live-down`: destroy the tracked pod
 - `make nuke-project CONFIRM=glm51-runpod-r2-cold`: delete only project-owned pods, mirrored R2 objects, and local state
 
+Before reusing or restarting the selected project Pod, `make live-up` checks that
+its `MODEL_ID` environment metadata matches the configured model. Surrounding
+whitespace is ignored, as it is when loading the container configuration. Missing,
+blank, malformed, or different model metadata stops the command before changing
+the Pod or local acknowledgment, Pod, and endpoint state. Review the existing Pod
+and `MODEL_ID` configuration before retrying; the command does not select another
+Pod or replace the mismatched one automatically. This checks declared identity,
+not the model actually loaded by a running server.
+
 ## Safety
 
 - No Runpod templates are created or used.
