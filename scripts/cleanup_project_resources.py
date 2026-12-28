@@ -28,10 +28,6 @@ def main() -> None:
     deleted_objects = 0
     with RunpodAPI(config.runpod.api_key or "") as api:
         for pod in find_project_pods(api.list_pods(), config.runpod.pod_name_prefix):
-            try:
-                api.stop_pod(pod["id"])
-            except Exception:  # noqa: BLE001
-                pass
             api.delete_pod(pod["id"])
             deleted_pods += 1
 

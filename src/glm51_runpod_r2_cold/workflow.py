@@ -51,12 +51,15 @@ def find_project_pods(pods: list[dict], prefix: str) -> list[dict]:
 def choose_reusable_pod(pods: list[dict]) -> dict | None:
     if not pods:
         return None
-    status_rank = {"RUNNING": 0, "EXITED": 1, "CREATED": 2, "STARTING": 3}
+    pods = [pod for pod in pods if pod.get("status") in {"RUNNING", "EXITED", "PROVISIONING", "STARTING", "ERROR"}]
+    if not pods:
+        return None
+    status_rank = {"RUNNING": 0, "EXITED": 1, "PROVISIONING": 2, "STARTING": 3, "ERROR": 4}
     sorted_pods = sorted(
         pods,
         key=lambda pod: (
-            status_rank.get(pod.get("desiredStatus"), 99),
-            pod.get("lastStartedAt") or "",
+            status_rank.get(pod.get("status"), 99),
+            pod.get("startedAt") or "",
             pod.get("id") or "",
         ),
     )

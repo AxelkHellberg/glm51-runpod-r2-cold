@@ -45,8 +45,8 @@ def _redact_payload(payload: dict) -> dict:
     for key in sensitive_env_keys:
         if key in env and env[key]:
             env[key] = "***REDACTED***"
-    if redacted.get("containerRegistryAuthId"):
-        redacted["containerRegistryAuthId"] = "***REDACTED***"
+    if redacted.get("registry"):
+        redacted["registry"] = "***REDACTED***"
     return redacted
 
 
@@ -74,13 +74,14 @@ def _create_pod_with_capacity_fallback(api: RunpodAPI, payload: dict, preferred_
     last_exc: Exception | None = None
     for cloud_type in attempted_cloud_types:
         candidate_payload = json.loads(json.dumps(payload))
-        candidate_payload["cloudType"] = cloud_type
+        candidate_payload["cloud"] = cloud_type
         try:
             return api.create_pod(candidate_payload), cloud_type
         except httpx.HTTPStatusError as exc:
             last_exc = exc
             detail = (exc.response.text or "").lower()
-            if cloud_type == "COMMUNITY" and "no instances currently available" in detail:
+            if (cloud_type == "COMMUNITY" and exc.response.status_code == 400
+                    and "no instances currently available" in detail):
                 continue
             raise
     assert last_exc is not None
@@ -139,7 +140,7 @@ def main() -> None:
     with RunpodAPI(config.runpod.api_key or "") as api:
         existing_pod = choose_reusable_pod(find_project_pods(api.list_pods(), config.runpod.pod_name_prefix))
         if existing_pod:
-            if existing_pod.get("desiredStatus") == "EXITED":
+            if existing_pod.get("status") in {"EXITED", "ERROR"}:
                 existing_pod = api.start_pod(existing_pod["id"])
             snapshot = pod_state_snapshot(existing_pod, proxy_port=config.vllm.port)
             write_active_pod_state(snapshot)

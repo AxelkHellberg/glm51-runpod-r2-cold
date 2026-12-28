@@ -25,7 +25,7 @@ class RunpodAPI:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+    def _request(self, method: str, path: str, *, expected_status: int = 200, **kwargs: Any) -> Any:
         response = self._client.request(method, path, **kwargs)
         if response.is_error:
             detail = response.text.strip()
@@ -33,33 +33,81 @@ class RunpodAPI:
             if detail:
                 message = f"{message}: {detail}"
             raise httpx.HTTPStatusError(message, request=response.request, response=response)
-        if response.status_code == 204 or not response.content:
+        if response.status_code != expected_status:
+            raise RuntimeError(f"Unexpected Runpod response for {method} {path}: {response.status_code}")
+        if expected_status == 204:
+            if response.content:
+                raise RuntimeError("Runpod DELETE returned an unexpected response body; retain local state.")
             return None
-        return response.json()
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise RuntimeError(f"Runpod returned invalid JSON for {method} {path}") from exc
+
+    @staticmethod
+    def _pod(value: Any, expected_id: str | None = None) -> dict[str, Any]:
+        if (not isinstance(value, dict)
+                or not all(isinstance(value.get(key), str) and value[key].strip() for key in ("id", "name", "status"))
+                or value["status"] not in {"PROVISIONING", "STARTING", "RUNNING", "EXITED", "ERROR", "TERMINATED"}
+                or (expected_id is not None and value["id"] != expected_id)):
+            raise RuntimeError("Runpod returned an invalid or mismatched Pod; retain local state.")
+        return value
 
     def list_pods(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/pods")
+        pods: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        seen_cursors: set[str] = set()
+        cursor: str | None = None
+        while True:
+            page = self._request("GET", "/pods", params={"cursor": cursor} if cursor else {})
+            if not isinstance(page, dict) or not isinstance(page.get("pods"), list):
+                raise RuntimeError("Runpod returned an invalid Pod list; inventory is incomplete.")
+            pagination = page.get("pagination")
+            if (not isinstance(pagination, dict) or type(pagination.get("hasNextPage")) is not bool
+                    or "nextCursor" not in pagination):
+                raise RuntimeError("Runpod returned invalid pagination; inventory is incomplete.")
+            for item in page["pods"]:
+                item = self._pod(item)
+                if item["id"] in seen_ids:
+                    raise RuntimeError("Runpod repeated a Pod in pagination; inventory is incomplete.")
+                seen_ids.add(item["id"])
+                pods.append(item)
+            cursor = pagination["nextCursor"]
+            if not pagination["hasNextPage"]:
+                if cursor is not None:
+                    raise RuntimeError("Runpod returned contradictory pagination; inventory is incomplete.")
+                return pods
+            if not isinstance(cursor, str) or not cursor.strip() or cursor in seen_cursors:
+                raise RuntimeError("Runpod returned a missing or repeated cursor; inventory is incomplete.")
+            seen_cursors.add(cursor)
 
     def get_pod(self, pod_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/pods/{pod_id}")
+        return self._pod(self._request("GET", f"/pods/{pod_id}"), pod_id)
 
     def create_pod(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return self._request("POST", "/pods", json=payload)
+        return self._pod(self._request("POST", "/pods", expected_status=201, json=payload))
 
     def stop_pod(self, pod_id: str) -> dict[str, Any]:
-        return self._request("POST", f"/pods/{pod_id}/stop")
+        return self._pod(self._request("POST", f"/pods/{pod_id}/action", json={"action": "stop"}), pod_id)
 
     def start_pod(self, pod_id: str) -> dict[str, Any]:
-        return self._request("POST", f"/pods/{pod_id}/start")
+        return self._pod(self._request("POST", f"/pods/{pod_id}/action", json={"action": "start"}), pod_id)
 
     def delete_pod(self, pod_id: str) -> None:
-        self._request("DELETE", f"/pods/{pod_id}")
+        # A failed/ambiguous delete must propagate before commands clear local state.
+        self._request("DELETE", f"/pods/{pod_id}", expected_status=204)
 
     def list_container_registry_auths(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/containerregistryauth")
+        result = self._request("GET", "/registries")
+        if not isinstance(result, dict) or not isinstance(result.get("registries"), list):
+            raise RuntimeError("Runpod returned an invalid registry list.")
+        return result["registries"]
 
     def get_container_registry_auth(self, auth_id: str) -> dict[str, Any]:
-        return self._request("GET", f"/containerregistryauth/{auth_id}")
+        result = self._request("GET", f"/registries/{auth_id}")
+        if not isinstance(result, dict) or result.get("id") != auth_id:
+            raise RuntimeError("Runpod returned an invalid or mismatched registry.")
+        return result
 
 
 def pod_matches_prefix(pod: dict[str, Any], prefix: str) -> bool:
@@ -76,10 +124,10 @@ def pod_state_snapshot(pod: dict[str, Any], proxy_port: int = 8000) -> dict[str,
     return {
         "pod_id": pod_id,
         "name": pod.get("name"),
-        "desired_status": pod.get("desiredStatus"),
-        "cost_per_hr": pod.get("costPerHr"),
-        "gpu_display_name": ((pod.get("machine") or {}).get("gpuDisplayName") or ((pod.get("gpu") or {}).get("displayName"))),
-        "public_ip": pod.get("publicIp"),
+        "desired_status": pod.get("status"),
+        "cost_per_hr": pod.get("cost"),
+        "gpu_display_name": (pod.get("gpu") or {}).get("id"),
+        "public_ip": (((pod.get("ssh") or {}).get("direct") or {}).get("host")),
         "proxy_base_url": pod_proxy_url(pod_id, port=proxy_port),
         "updated_at": datetime.now(UTC).isoformat(),
     }

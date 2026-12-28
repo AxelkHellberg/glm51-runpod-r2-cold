@@ -166,27 +166,25 @@ class AppConfig:
         return env
 
     def pod_payload(self) -> dict[str, Any]:
+        if self.runpod.compute_type != "GPU" or self.runpod.interruptible:
+            raise ValueError("REST v2 supports this project's on-demand GPU configuration only.")
+        if len(self.runpod.gpu_type_ids) != 1 or not self.runpod.gpu_type_ids[0].strip():
+            raise ValueError("REST v2 requires exactly one RUNPOD_GPU_TYPE_IDS value; GPU fallback is not automatic.")
+        if self.runpod.volume_in_gb is not None:
+            raise ValueError("R2-only mode requires volume_in_gb: null; no persistent Runpod mounts are supported.")
         payload: dict[str, Any] = {
-            "cloudType": self.runpod.cloud_type,
-            "computeType": self.runpod.compute_type,
-            "containerDiskInGb": self.runpod.container_disk_in_gb,
+            "cloud": self.runpod.cloud_type,
+            "disk": self.runpod.container_disk_in_gb,
             "env": self.pod_env(),
-            "gpuCount": self.runpod.gpu_count,
-            "gpuTypeIds": self.runpod.gpu_type_ids,
-            "gpuTypePriority": self.runpod.gpu_type_priority,
-            "imageName": self.runpod.image_name,
-            "interruptible": self.runpod.interruptible,
+            "gpu": {"id": self.runpod.gpu_type_ids[0], "count": self.runpod.gpu_count},
+            "image": self.runpod.image_name,
             "name": self.runpod.pod_name_prefix,
             "ports": self.runpod.ports,
-            "supportPublicIp": self.runpod.support_public_ip,
         }
-        if self.runpod.volume_in_gb is not None:
-            payload["volumeInGb"] = self.runpod.volume_in_gb
         if self.runpod.container_registry_auth_id:
-            payload["containerRegistryAuthId"] = self.runpod.container_registry_auth_id
+            payload["registry"] = self.runpod.container_registry_auth_id
         if self.runpod.data_center_ids:
             payload["dataCenterIds"] = self.runpod.data_center_ids
-            payload["dataCenterPriority"] = self.runpod.data_center_priority
         if self.runpod.global_networking:
             payload["globalNetworking"] = True
         return payload
