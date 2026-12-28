@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from glm51_runpod_r2_cold.config import (
     AppConfig,
     BootstrapSettings,
@@ -73,12 +75,15 @@ def test_pod_payload_omits_optional_fields_when_unset() -> None:
     payload = make_config().pod_payload()
     assert "volumeInGb" not in payload
     assert "containerRegistryAuthId" not in payload
+    assert "mounts" not in payload
+    assert "registry" not in payload
 
 
 def test_pod_payload_includes_optional_fields_when_present() -> None:
-    payload = make_config(registry_auth="auth-123", volume_in_gb=20).pod_payload()
-    assert payload["volumeInGb"] == 20
-    assert payload["containerRegistryAuthId"] == "auth-123"
+    payload = make_config(registry_auth="auth-123").pod_payload()
+    assert payload["registry"] == "auth-123"
+    with pytest.raises(ValueError, match="R2-only"):
+        make_config(volume_in_gb=20).pod_payload()
 
 
 def test_build_vllm_command_matches_expected_serving_shape() -> None:

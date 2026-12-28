@@ -45,15 +45,52 @@ Anything other than `8x NVIDIA H200` should be treated as experimental.
 5. `vLLM` serves on port `8000` using the OpenAI-compatible API.
 6. `make live-down` destroys the pod completely.
 
+## Runpod REST v2 compatibility
+
+The client targets `https://api.runpod.io/v2`, following the official
+[migration guide](https://docs.runpod.io/api-reference-v2/migrate-from-v1) and
+[OpenAPI schema](https://github.com/runpod/docs/blob/f2816d8b9fcad61c2615fd9f1ad08001679da423/api-reference-v2/openapi.json).
+REST v1 has been retired. Pod inventory follows every cursor page before reuse
+or project cleanup; malformed or repeated pagination stops the command rather
+than treating a partial inventory as complete. Pod status, cost and GPU metadata
+use the v2 response fields. Start/stop use the v2 action endpoint.
+
+`make plan` prints the native v2 create payload with secrets redacted. This
+project supports one GPU type per request (`RUNPOD_GPU_TYPE_IDS` must contain
+exactly one value), on-demand GPU compute, explicit ports, and the existing
+COMMUNITY-to-SECURE capacity fallback. The v2 request uses `cloud`, `image`,
+`disk`, `gpu` and optional `registry`. Removed v1 placement hints
+`supportPublicIp`, `gpuTypePriority` and `dataCenterPriority` are not sent;
+their legacy configuration fields do not control v2 placement. Use
+`dataCenterIds` to constrain locations. Interruptible compute and non-null
+`volume_in_gb` are rejected. No persistent, network or global mounts are sent:
+R2 remains the only persistent artifact layer. The existing `LIVE_DEPLOY=1` and
+`LIVE_ACTION_ACK=DONE` gate still applies.
+
+`make live-down` and project cleanup terminate Pods directly with DELETE, which
+releases compute and deletes the Pod. Only the documented empty `204` response
+confirms teardown. Unexpected responses (including other success statuses),
+HTTP errors and transport failures stop before local state is cleared. A `404`
+can also mean inaccessible resources, so this migration retains local state on
+that response. Investigate it before retrying; a timeout may have occurred after
+the provider applied the deletion. Project cleanup also stops before deleting
+R2 objects if any Pod deletion is unconfirmed. No mutation is retried
+automatically after an ambiguous provider response.
+
+The migration is validated offline with HTTPX MockTransport and temporary local
+state through the operator commands. It has not been tested against a live v2
+account, rented GPUs, model downloads or serving processes.
+
 ## Validation status
 
 What has been validated in this repo:
 
 - local environment install with `uv`
 - Python package import and script compilation
-- exact Runpod payload generation
-- Runpod API preflight and project-scoped cleanup logic
-- live pod create and delete flow
+- native v2 Runpod payload generation and secret redaction
+- mocked Runpod v2 preflight, reuse, readiness and cleanup commands
+
+Historical v1 live checks do not establish live v2 compatibility.
 
 What is still operationally constrained:
 
@@ -64,7 +101,7 @@ What is still operationally constrained:
 ## Known limitations
 
 - This repository is model-specific rather than a generic deployment framework.
-- Automated tests cover the configuration and command-building logic, not live cloud execution.
+- Automated tests cover configuration, command-building and mocked v2 orchestration, not live cloud execution.
 - Runpod capacity is an external dependency. Even correct requests can fail when the requested GPU shape is unavailable.
 - For this model size, “low idle cost” does not mean “low runtime cost.” The design saves money when idle, not necessarily while the pod is running.
 

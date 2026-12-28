@@ -22,10 +22,6 @@ def main() -> None:
             clear_endpoint_state()
             print("No matching project Pod exists.")
             return
-        try:
-            api.stop_pod(target_id)
-        except Exception:  # noqa: BLE001
-            pass
         api.delete_pod(target_id)
 
     clear_active_pod_state()

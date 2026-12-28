@@ -33,6 +33,8 @@ def main() -> None:
             pod = api.get_pod(pod_id)
             snapshot = pod_state_snapshot(pod, proxy_port=config.vllm.port)
             write_active_pod_state(snapshot)
+            if snapshot.get("desired_status") in {"ERROR", "TERMINATED"}:
+                raise SystemExit(f"Pod {pod_id} reached {snapshot['desired_status']}; inspect retained local state.")
             if snapshot.get("desired_status") == "RUNNING":
                 models = wait_for_http_ready(base_url, timeout_seconds=max(args.timeout_seconds - elapsed, 60))
                 endpoint_state = {"base_url": base_url, "models": models, "pod_id": pod_id}
