@@ -1,5 +1,8 @@
 IMAGE_NAME ?= glm51-runpod-r2-cold:local
 PROMPT ?= hello
+# Prompt values are literal text, including dollar signs, rather than Make expressions.
+override PROMPT := $(value PROMPT)
+export PROMPT
 CONFIRM ?=
 LIVE_ACTION_ACK ?=
 
@@ -38,7 +41,7 @@ live-up:
 	uv run python scripts/create_runpod_pod.py --live-action-ack "$(LIVE_ACTION_ACK)" && uv run python scripts/wait_for_pod.py
 
 live-test:
-	uv run python scripts/test_prompt.py --prompt "$(PROMPT)"
+	uv run python scripts/test_prompt.py --prompt "$$PROMPT"
 
 live-down:
 	uv run python scripts/terminate_pod.py

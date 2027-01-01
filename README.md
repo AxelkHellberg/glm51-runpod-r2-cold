@@ -131,6 +131,8 @@ make live-down
 - `make live-down`: destroy the tracked pod
 - `make nuke-project CONFIRM=glm51-runpod-r2-cold`: delete only project-owned pods, mirrored R2 objects, and local state
 
+`PROMPT` values are literal text: quotes, dollar signs and line breaks are preserved, and Make variable references are not expanded.
+
 ## Safety
 
 - No Runpod templates are created or used.
