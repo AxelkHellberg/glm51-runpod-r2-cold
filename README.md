@@ -137,7 +137,8 @@ make live-down
 - No Runpod network volumes are created or used.
 - Cleanup targets only pod names that match the project prefix.
 - Local runtime state lives under `.state/` and is not committed.
-- The R2 manifest is written after uploads complete, so partial mirrors are not exposed as valid caches.
+- The R2 manifest is written after uploads complete. Mirrors are not transactional: uploads overwrite artifact keys, so a failed mirror can also affect an older manifest's objects.
+- Keep the model source tree unchanged while mirroring. The source must be an existing directory with at least one included file; missing roots, file roots and empty or entirely excluded inventories are rejected before storage operations. Zero-byte files remain valid. The mirror checks file identity, size and modification metadata before and after upload, then rechecks the inventory before publishing the manifest. A detected change aborts manifest publication; already uploaded objects are not rolled back. These checks do not lock the source tree or provide an atomic snapshot.
 
 ## Portfolio note
 
