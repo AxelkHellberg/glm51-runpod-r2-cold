@@ -59,6 +59,8 @@ class R2Storage:
         model_id: str,
         exclude_paths: Iterable[Path],
     ) -> dict[str, Any]:
+        if not source_root.is_dir():
+            raise RuntimeError(f"Model source must be an existing directory: {source_root}")
         exclude_set = {path.resolve() for path in exclude_paths}
 
         def signature(path: Path) -> tuple[int, int, int, int, int]:
@@ -80,6 +82,8 @@ class R2Storage:
             return sources
 
         sources = snapshot()
+        if not sources:
+            raise RuntimeError(f"Model source tree has no included files to upload: {source_root}")
         files: list[dict[str, Any]] = []
         for path, original in sources.items():
             relative_path = path.relative_to(source_root).as_posix()
